@@ -252,6 +252,15 @@
             <h2 class="text-sm font-bold text-slate-800">지출 내역</h2>
             <span id="row-count" class="text-xs text-slate-400">0건</span>
           </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label for="listSort" class="font-semibold text-slate-700">정렬 기준</label>
+            <select id="listSort" aria-label="지출 내역 정렬" class="border rounded-lg px-3 py-2">
+              <option value="date-desc">날짜 최신순</option>
+              <option value="date-asc">날짜 과거순</option>
+              <option value="amount-desc">금액 높은순</option>
+              <option value="amount-asc">금액 낮은순</option>
+            </select>
+          </div>
           <div class="flex flex-wrap gap-2 text-xs">
             <button id="exportCsvBtn" class="border rounded-lg px-3 py-2 text-slate-600">현재 목록 CSV</button>
             <button id="exportExcelBtn" class="border rounded-lg px-3 py-2 text-slate-600">전체 Excel</button>
@@ -259,19 +268,13 @@
           </div>
         </div>
 
-        <div class="grid md:grid-cols-5 gap-2 text-xs">
+        <div class="grid md:grid-cols-4 gap-2 text-xs">
           <input id="listSearch" class="border rounded-lg px-3 py-2" placeholder="검색어 (날짜, 지출처, 메모, 카테고리, 결제수단, 금액, 할부)" />
           <select id="listCategoryFilter" class="border rounded-lg px-3 py-2">
             <option value="">전체 카테고리</option>
           </select>
           <select id="listMethodFilter" class="border rounded-lg px-3 py-2">
             <option value="">전체 결제수단</option>
-          </select>
-          <select id="listSort" aria-label="지출 내역 정렬" class="border rounded-lg px-3 py-2">
-            <option value="date-desc">날짜 최신순</option>
-            <option value="date-asc">날짜 과거순</option>
-            <option value="amount-desc">금액 높은순</option>
-            <option value="amount-asc">금액 낮은순</option>
           </select>
           <button id="btnClearListFilter" class="border rounded-lg px-3 py-2 text-slate-600">필터 초기화</button>
         </div>
