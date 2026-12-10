@@ -33,7 +33,7 @@
         </div>
       </header>
 
-      <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div class="bg-white rounded-xl shadow p-3 text-xs">
           <div class="text-slate-400">이번 달 합계</div>
           <div id="kpi-total" class="text-lg font-bold mt-1">0원</div>
@@ -45,14 +45,6 @@
         <div class="bg-white rounded-xl shadow p-3 text-xs">
           <div class="text-slate-400">평균 지출</div>
           <div id="kpi-avg" class="text-lg font-bold mt-1">0원</div>
-        </div>
-        <div class="bg-white rounded-xl shadow p-3 text-xs">
-          <div class="text-slate-400">이번 달 예산</div>
-          <div id="kpi-budget" class="text-lg font-bold mt-1">미설정</div>
-        </div>
-        <div class="bg-white rounded-xl shadow p-3 text-xs">
-          <div class="text-slate-400">잔여 예산</div>
-          <div id="kpi-remaining" class="text-lg font-bold mt-1">-</div>
         </div>
         <div class="bg-white rounded-xl shadow p-3 text-xs">
           <div class="text-slate-400">마지막 수정</div>
@@ -166,7 +158,7 @@
       <section class="bg-white rounded-xl shadow p-4 space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
-            <h2 class="text-sm font-bold text-slate-800">조회 기간 및 월 예산</h2>
+            <h2 class="text-sm font-bold text-slate-800">조회 기간</h2>
             <p class="text-[11px] text-slate-400 mt-1">월별/연도별 통계는 아래 기간 기준으로 계산됩니다.</p>
           </div>
           <div class="flex flex-wrap gap-2 text-xs">
@@ -175,25 +167,6 @@
               <option value="year">연도별 보기</option>
             </select>
             <select id="periodValue" class="border rounded-lg px-2 py-1.5 min-w-32"></select>
-          </div>
-        </div>
-
-        <div class="grid md:grid-cols-[1fr_auto] gap-2 items-end border rounded-xl p-3 bg-slate-50">
-          <div>
-            <label for="monthlyBudget" class="text-xs font-semibold text-slate-600">선택 월 예산</label>
-            <input id="monthlyBudget" inputmode="numeric" class="mt-1 w-full border rounded-lg px-3 py-2 text-sm text-right bg-white" placeholder="예: 3,000,000" />
-            <p id="budgetHelp" class="text-[11px] text-slate-400 mt-1">월별 보기에서 선택한 달의 예산을 저장할 수 있습니다.</p>
-          </div>
-          <button id="saveBudgetBtn" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold">예산 저장</button>
-        </div>
-
-        <div id="budgetProgressWrap" class="hidden">
-          <div class="flex justify-between text-[11px] mb-1">
-            <span id="budgetProgressText" class="text-slate-600"></span>
-            <span id="budgetRemainingText" class="font-semibold text-slate-700"></span>
-          </div>
-          <div class="h-2 bg-slate-200 rounded-full overflow-hidden">
-            <div id="budgetProgressBar" class="h-full bg-teal-500 transition-all" style="width:0%"></div>
           </div>
         </div>
       </section>
@@ -384,7 +357,6 @@
     const db = getDatabase(app);
     const auth = getAuth(app);
     const entriesRef = ref(db, "ledgerEntries");
-    const budgetsRef = ref(db, "ledgerBudgets");
     const settingsRef = ref(db, "ledgerSettings/lists");
 
     const $ = (id) => document.getElementById(id);
@@ -394,10 +366,8 @@
     const uniqueSorted = (values) => [...new Set(values.filter(Boolean))].sort();
 
     let unsubscribeEntries = null;
-    let unsubscribeBudgets = null;
     let unsubscribeSettings = null;
     let currentRows = [];
-    let currentBudgets = {};
     let currentLists = { categories: null, methods: null };
     let activeListType = null;
     let listEditorItemsState = [];
@@ -1115,9 +1085,9 @@
         .filter(Boolean);
 
       if (type === "month") {
-        slices.push(localMonthStr(), ...Object.keys(currentBudgets));
+        slices.push(localMonthStr());
       } else {
-        slices.push(String(new Date().getFullYear()), ...Object.keys(currentBudgets).map((month) => month.slice(0, 4)));
+        slices.push(String(new Date().getFullYear()));
       }
 
       return uniqueSorted(slices).reverse();
@@ -1481,55 +1451,12 @@
     function updateKpis() {
       const monthRows = getCurrentMonthRows(currentRows);
       const total = sumAmounts(monthRows);
-      const monthKey = localMonthStr();
-      const budget = Number(currentBudgets[monthKey]?.amount) || 0;
-      const latest = Math.max(getLatestTimestamp(currentRows), ...Object.values(currentBudgets).map((item) => Number(item?.updatedAt) || 0), 0);
+      const latest = getLatestTimestamp(currentRows);
 
       $("kpi-total").textContent = fmt(total);
       $("kpi-count").textContent = `${monthRows.length}건`;
       $("kpi-avg").textContent = monthRows.length ? fmt(Math.round(total / monthRows.length)) : "0원";
-      $("kpi-budget").textContent = budget > 0 ? fmt(budget) : "미설정";
-      $("kpi-remaining").textContent = budget > 0 ? fmt(budget - total) : "-";
       $("kpi-updated").textContent = latest ? new Date(latest).toLocaleString("ko-KR") : "-";
-    }
-
-    function renderBudgetPanel(periodRows) {
-      const type = $("periodType").value;
-      const selected = $("periodValue").value;
-      const input = $("monthlyBudget");
-      const button = $("saveBudgetBtn");
-      const help = $("budgetHelp");
-      const progressWrap = $("budgetProgressWrap");
-
-      if (type !== "month" || !selected) {
-        input.disabled = true;
-        button.disabled = true;
-        input.value = "";
-        button.classList.add("opacity-50", "cursor-not-allowed");
-        help.textContent = "월별 보기로 전환하면 선택한 달의 예산을 저장할 수 있습니다.";
-        progressWrap.classList.add("hidden");
-        return;
-      }
-
-      input.disabled = false;
-      button.disabled = false;
-      button.classList.remove("opacity-50", "cursor-not-allowed");
-      help.textContent = `${selected} 예산입니다. 0원으로 저장하면 예산 설정을 삭제합니다.`;
-      const budget = Number(currentBudgets[selected]?.amount) || 0;
-      setMoneyInput(input, budget || "");
-
-      if (budget <= 0) {
-        progressWrap.classList.add("hidden");
-        return;
-      }
-
-      const spent = sumAmounts(periodRows);
-      const remaining = budget - spent;
-      const pct = budget ? (spent / budget) * 100 : 0;
-      $("budgetProgressText").textContent = `지출 ${fmt(spent)} / 예산 ${fmt(budget)} (${pct.toFixed(1)}%)`;
-      $("budgetRemainingText").textContent = `잔여 ${fmt(remaining)}`;
-      $("budgetProgressBar").style.width = `${Math.min(Math.max(pct, 0), 100)}%`;
-      progressWrap.classList.remove("hidden");
     }
 
     function renderListOnly() {
@@ -1542,7 +1469,6 @@
       fillListFilterOptions(periodRows);
       renderCharts(periodRows);
       renderMethodSummary(periodRows);
-      renderBudgetPanel(periodRows);
       $("period-total").textContent = fmt(sumAmounts(periodRows));
       renderListOnly();
     }
@@ -1614,11 +1540,6 @@
         건수: data.count,
         합계: data.amount
       }));
-      const budgetRows = Object.entries(currentBudgets).sort().map(([month, item]) => ({
-        월: month,
-        예산: Number(item.amount) || 0,
-        수정일시: item.updatedAt ? new Date(item.updatedAt).toLocaleString("ko-KR") : ""
-      }));
       const listRows = Object.entries(LIST_CONFIG).flatMap(([type, config]) =>
         getEffectiveList(type).map((value) => ({ 구분: config.label, 항목: safeSpreadsheetText(value) }))
       );
@@ -1626,7 +1547,6 @@
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(allRows), "전체지출");
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(periodRows), "선택기간");
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(methodRows), "결제수단요약");
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(budgetRows), "월예산");
       XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(listRows), "입력목록");
       XLSX.writeFile(workbook, `부부가계부_${localDateStr()}.xlsx`);
     }
@@ -1637,7 +1557,6 @@
         exportedAt: new Date().toISOString(),
         projectId: firebaseConfig.projectId,
         ledgerEntries: Object.fromEntries(currentRows.map(({ id, ...row }) => [id, row])),
-        ledgerBudgets: currentBudgets,
         ledgerSettings: {
           lists: {
             categories: getEffectiveList("categories"),
@@ -1646,25 +1565,6 @@
         }
       };
       downloadBlob(JSON.stringify(backup, null, 2), "application/json;charset=utf-8", `부부가계부_백업_${localDateStr()}.json`);
-    }
-
-    async function saveBudget() {
-      const user = auth.currentUser;
-      const month = $("periodValue").value;
-      if (!user || $("periodType").value !== "month" || !month) return;
-
-      const amount = parseMoney($("monthlyBudget").value);
-      const budgetRef = ref(db, `ledgerBudgets/${month}`);
-      try {
-        if (amount <= 0) {
-          await remove(budgetRef);
-        } else {
-          await set(budgetRef, { amount, updatedAt: Date.now(), updatedBy: user.uid });
-        }
-      } catch (error) {
-        console.error(error);
-        alert(`예산 저장 실패: ${error.message}`);
-      }
     }
 
     async function submitEntry(event) {
@@ -1816,7 +1716,6 @@
         setMoneyInput(event.target, event.target.value);
         updateInstallmentPreview();
       });
-      $("monthlyBudget").addEventListener("input", (event) => setMoneyInput(event.target, event.target.value));
       $("btnReset").addEventListener("click", cancelEditing);
       $("btnCancelEdit").addEventListener("click", cancelEditing);
       $("entryForm").addEventListener("submit", submitEntry);
@@ -1876,7 +1775,6 @@
       $("listCategoryFilter").addEventListener("change", renderListOnly);
       $("listMethodFilter").addEventListener("change", renderListOnly);
       $("btnClearListFilter").addEventListener("click", clearListFilters);
-      $("saveBudgetBtn").addEventListener("click", saveBudget);
       $("exportCsvBtn").addEventListener("click", exportCsv);
       $("exportExcelBtn").addEventListener("click", exportExcel);
       $("backupJsonBtn").addEventListener("click", backupJson);
@@ -1922,10 +1820,8 @@
 
     function stopListeners() {
       unsubscribeEntries?.();
-      unsubscribeBudgets?.();
       unsubscribeSettings?.();
       unsubscribeEntries = null;
-      unsubscribeBudgets = null;
       unsubscribeSettings = null;
     }
 
@@ -1933,11 +1829,10 @@
       stopListeners();
       accessErrorHandled = false;
       let entriesLoaded = false;
-      let budgetsLoaded = false;
       let settingsLoaded = false;
 
       const markConnected = () => {
-        if (entriesLoaded && budgetsLoaded && settingsLoaded) $("sync-status").textContent = "실시간 연결됨";
+        if (entriesLoaded && settingsLoaded) $("sync-status").textContent = "실시간 연결됨";
       };
 
       unsubscribeEntries = onValue(entriesRef, (snapshot) => {
@@ -1950,13 +1845,6 @@
             return String(a.date || "") < String(b.date || "") ? 1 : -1;
           });
         entriesLoaded = true;
-        renderAll();
-        markConnected();
-      }, handleAccessError);
-
-      unsubscribeBudgets = onValue(budgetsRef, (snapshot) => {
-        currentBudgets = snapshot.val() || {};
-        budgetsLoaded = true;
         renderAll();
         markConnected();
       }, handleAccessError);
@@ -1993,7 +1881,6 @@
         stopListeners();
         destroyCharts();
         currentRows = [];
-        currentBudgets = {};
         currentLists = { categories: null, methods: null };
         exitEditMode();
         closeListEditor();
