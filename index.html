@@ -259,13 +259,19 @@
           </div>
         </div>
 
-        <div class="grid md:grid-cols-4 gap-2 text-xs">
+        <div class="grid md:grid-cols-5 gap-2 text-xs">
           <input id="listSearch" class="border rounded-lg px-3 py-2" placeholder="검색어 (날짜, 지출처, 메모, 카테고리, 결제수단, 금액, 할부)" />
           <select id="listCategoryFilter" class="border rounded-lg px-3 py-2">
             <option value="">전체 카테고리</option>
           </select>
           <select id="listMethodFilter" class="border rounded-lg px-3 py-2">
             <option value="">전체 결제수단</option>
+          </select>
+          <select id="listSort" aria-label="지출 내역 정렬" class="border rounded-lg px-3 py-2">
+            <option value="date-desc">날짜 최신순</option>
+            <option value="date-asc">날짜 과거순</option>
+            <option value="amount-desc">금액 높은순</option>
+            <option value="amount-asc">금액 낮은순</option>
           </select>
           <button id="btnClearListFilter" class="border rounded-lg px-3 py-2 text-slate-600">필터 초기화</button>
         </div>
@@ -1164,7 +1170,7 @@
       const category = $("listCategoryFilter").value;
       const method = $("listMethodFilter").value;
 
-      return rows.filter((row) => {
+      const filtered = rows.filter((row) => {
         const searchable = [
           row.date, row.place, row.memo, row.category, row.method, String(row.amount || ""),
           row.installment === true ? "할부" : "일시불",
@@ -1173,6 +1179,14 @@
         ];
         const matchesSearch = !search || searchable.filter(Boolean).some((value) => String(value).toLowerCase().includes(search));
         return matchesSearch && (!category || row.category === category) && (!method || row.method === method);
+      });
+      const order = $("listSort").value;
+      return filtered.sort((a, b) => {
+        const dateOrder = String(a.date || "").localeCompare(String(b.date || ""));
+        if (order === "date-asc") return dateOrder;
+        if (order === "date-desc") return -dateOrder;
+        const amountOrder = (Number(a.amount) || 0) - (Number(b.amount) || 0);
+        return (order === "amount-asc" ? amountOrder : -amountOrder) || -dateOrder;
       });
     }
 
@@ -1800,6 +1814,7 @@
         renderPeriodView();
       });
       $("periodValue").addEventListener("change", renderPeriodView);
+      $("listSort").addEventListener("change", renderListOnly);
       $("listSearch").addEventListener("input", renderListOnly);
       $("listCategoryFilter").addEventListener("change", renderListOnly);
       $("listMethodFilter").addEventListener("change", renderListOnly);
