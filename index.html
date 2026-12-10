@@ -68,10 +68,10 @@
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="border rounded-xl p-3 bg-slate-50 text-xs">
-            <div class="text-slate-400">진행 중인 할부</div>
-            <div id="installment-active-count" class="text-lg font-bold mt-1 text-indigo-700">0건</div>
-          </div>
+          <button type="button" id="installment-toggle" aria-expanded="false" aria-controls="installment-details" class="border rounded-xl p-3 bg-slate-50 text-xs text-left hover:bg-indigo-50">
+            <span class="block text-slate-500">진행 중인 할부 · 상세내역</span>
+            <span id="installment-active-count" class="block text-lg font-bold mt-1 text-indigo-700">0건</span>
+          </button>
           <div class="border rounded-xl p-3 bg-slate-50 text-xs">
             <div class="text-slate-400">남은 할부금</div>
             <div id="installment-remaining-amount" class="text-lg font-bold mt-1">0원</div>
@@ -82,6 +82,7 @@
             <div class="text-[10px] text-slate-400 mt-1">가장 오래 남은 할부 기준</div>
           </div>
         </div>
+        <div id="installment-details" hidden class="space-y-2 text-xs"></div>
       </section>
 
       <section class="bg-white rounded-xl shadow p-4 space-y-4">
@@ -1420,23 +1421,47 @@
         groups.set(row.installmentGroupId, group);
       });
 
-      let activeCount = 0;
+      const details = [];
       let remainingAmount = 0;
       let maxRemainingMonths = 0;
 
       groups.forEach((rows) => {
         const remainingRows = rows.filter((row) => String(row.date || "") >= today);
         if (!remainingRows.length) return;
-        activeCount += 1;
-        remainingAmount += sumAmounts(remainingRows);
+        remainingRows.sort((a, b) => a.date.localeCompare(b.date));
+        const balance = sumAmounts(remainingRows);
+        details.push({ next: remainingRows[0], remaining: remainingRows.length, balance });
+        remainingAmount += balance;
         maxRemainingMonths = Math.max(maxRemainingMonths, remainingRows.length);
       });
 
-      return { activeCount, remainingAmount, maxRemainingMonths };
+      return { activeCount: details.length, remainingAmount, maxRemainingMonths, details };
     }
+
+    $("installment-toggle").addEventListener("click", (event) => {
+      const panel = $("installment-details");
+      panel.hidden = !panel.hidden;
+      event.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
+    });
 
     function updateInstallmentSummary() {
       const summary = getActiveInstallmentSummary();
+      const panel = $("installment-details");
+      panel.replaceChildren();
+      if (!summary.details.length) panel.textContent = "진행 중인 할부가 없습니다.";
+      summary.details.sort((a, b) => a.next.date.localeCompare(b.next.date));
+      for (const { next, remaining, balance } of summary.details) {
+        const card = document.createElement("div");
+        card.className = "border rounded-lg p-3 space-y-1";
+        const title = document.createElement("strong");
+        title.textContent = [next.place, next.method].filter(Boolean).join(" · ");
+        const totals = document.createElement("p");
+        totals.textContent = `남은 할부금 ${fmt(balance)} · 잔여 ${remaining}회`;
+        const due = document.createElement("p");
+        due.textContent = `다음 예정일 ${next.date} · 예정 금액 ${fmt(next.amount)}`;
+        card.append(title, totals, due);
+        panel.append(card);
+      }
       $("installment-active-count").textContent = `${summary.activeCount}건`;
       $("installment-remaining-amount").textContent = fmt(summary.remainingAmount);
       $("installment-remaining-months").textContent = summary.maxRemainingMonths > 0 ? `최대 ${summary.maxRemainingMonths}개월` : "0개월";
