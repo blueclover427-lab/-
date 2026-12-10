@@ -1430,7 +1430,13 @@
         if (!remainingRows.length) return;
         remainingRows.sort((a, b) => a.date.localeCompare(b.date));
         const balance = sumAmounts(remainingRows);
-        details.push({ next: remainingRows[0], remaining: remainingRows.length, balance });
+        const savedTotal = rows.find((row) => Number(row.installmentPrincipalTotal) > 0);
+        const completeParts = rows.length === Number(rows[0].installmentMonths)
+          && rows.every((row) => row.installmentPrincipalPart != null && Number.isFinite(Number(row.installmentPrincipalPart)));
+        const principal = savedTotal ? Number(savedTotal.installmentPrincipalTotal)
+          : completeParts ? rows.reduce((sum, row) => sum + Number(row.installmentPrincipalPart), 0) : null;
+        details.push({ next: remainingRows[0], remaining: remainingRows.length, balance,
+          principal, lastDate: remainingRows[remainingRows.length - 1].date });
         remainingAmount += balance;
         maxRemainingMonths = Math.max(maxRemainingMonths, remainingRows.length);
       });
@@ -1450,7 +1456,7 @@
       panel.replaceChildren();
       if (!summary.details.length) panel.textContent = "진행 중인 할부가 없습니다.";
       summary.details.sort((a, b) => a.next.date.localeCompare(b.next.date));
-      for (const { next, remaining, balance } of summary.details) {
+      for (const { next, remaining, balance, principal, lastDate } of summary.details) {
         const card = document.createElement("div");
         card.className = "border rounded-lg p-3 space-y-1";
         const title = document.createElement("strong");
@@ -1459,7 +1465,11 @@
         totals.textContent = `남은 할부금 ${fmt(balance)} · 잔여 ${remaining}회`;
         const due = document.createElement("p");
         due.textContent = `다음 예정일 ${next.date} · 예정 금액 ${fmt(next.amount)}`;
-        card.append(title, totals, due);
+        const original = document.createElement("p");
+        original.textContent = `최초 결제금액 ${principal == null ? "미확인" : fmt(principal)}`;
+        const last = document.createElement("p");
+        last.textContent = `마지막 회차 예정일 ${lastDate}`;
+        card.append(title, original, totals, due, last);
         panel.append(card);
       }
       $("installment-active-count").textContent = `${summary.activeCount}건`;
