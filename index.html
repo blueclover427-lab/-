@@ -1198,6 +1198,11 @@
       } else {
         listSortRules.push({ key, direction: action });
       }
+      updateListSortHeaders();
+      renderListOnly();
+    }
+
+    function updateListSortHeaders() {
       for (const column of ["date", "amount"]) {
         const rank = listSortRules.findIndex(rule => rule.key === column);
         const mark = rank < 0 ? (column === "date" && !listSortRules.length ? "↓" : "▾")
@@ -1205,7 +1210,6 @@
         $(column + "SortMark").textContent = mark;
         $(column + "Sort").setAttribute("aria-label", (column === "date" ? "날짜" : "금액") + " 정렬 " + mark);
       }
-      renderListOnly();
     }
 
     function getListFilteredRows(rows) {
@@ -2024,6 +2028,8 @@
     refreshInputLists();
 
     onAuthStateChanged(auth, (user) => {
+      listSortRules.length = 0;
+      updateListSortHeaders();
       for (const id of ["resetDialog", "changeDialog"]) if ($(id).open) $(id).close();
       if (user) {
         $("authSection").classList.add("hidden");
